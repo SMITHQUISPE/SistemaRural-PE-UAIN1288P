@@ -1,7 +1,7 @@
 # ============================================================================
 # MÓDULO: interfaz_eventos.py
 # Descripción: Interfaz Tkinter limpia a PANTALLA COMPLETA con:
-#              - Validación en tiempo real en campos de Admisión
+#              - Validación en tiempo real en los 5 campos de Admisión
 #              - Las 11 áreas del establecimiento rural en Personal que atiende
 #              - Botón rojo prioritario de EMERGENCIA URGENTE (sin cola)
 #              - Buscador de pacientes y Fecha/Hora oficial del Perú (UTC-5)
@@ -105,17 +105,18 @@ class AplicacionSistemaRural:
         col1.pack(side="left", fill="y", padx=(0, 8))
         col1.pack_propagate(False)
 
-        # Registrar funciones de validación en tiempo real
+        # Registrar validaciones en tiempo real
         vcmd_dni = (self.root.register(self._validar_dni_input), "%P")
+        vcmd_nombre = (self.root.register(self._validar_nombre_input), "%P")
         vcmd_tel = (self.root.register(self._validar_tel_input), "%P")
         vcmd_edad = (self.root.register(self._validar_edad_input), "%P")
         vcmd_comunidad = (self.root.register(self._validar_comunidad_input), "%P")
 
         self.ent_dni = self._campo(col1, "DNI (8 dígitos):", vcmd_dni)
-        self.ent_nombre = self._campo(col1, "Nombre Completo:")
+        self.ent_nombre = self._campo(col1, "Nombre Completo (solo letras):", vcmd_nombre)
         self.ent_tel = self._campo(col1, "Celular (9 dígitos, inicia con 9):", vcmd_tel)
         self.ent_edad = self._campo(col1, "Edad (máx. 3 dígitos):", vcmd_edad)
-        self.ent_comunidad = self._campo(col1, "Comunidad / Caserío (números, máx. 20):", vcmd_comunidad)
+        self.ent_comunidad = self._campo(col1, "Comunidad / Caserío (máx. 20 car.):", vcmd_comunidad)
 
         self.var_urgente = tk.BooleanVar()
         tk.Checkbutton(
@@ -411,6 +412,12 @@ class AplicacionSistemaRural:
             return True
         return nuevo_texto.isdigit() and len(nuevo_texto) <= 8
 
+    def _validar_nombre_input(self, nuevo_texto: str) -> bool:
+        if nuevo_texto == "":
+            return True
+        # Permite solo letras (incluyendo tildes y ñ) y espacios
+        return all(c.isalpha() or c.isspace() for c in nuevo_texto)
+
     def _validar_tel_input(self, nuevo_texto: str) -> bool:
         if nuevo_texto == "":
             return True
@@ -424,7 +431,8 @@ class AplicacionSistemaRural:
     def _validar_comunidad_input(self, nuevo_texto: str) -> bool:
         if nuevo_texto == "":
             return True
-        return nuevo_texto.isdigit() and len(nuevo_texto) <= 20
+        # Permite letras, números y espacios, con máximo 20 caracteres
+        return all(c.isalnum() or c.isspace() for c in nuevo_texto) and len(nuevo_texto) <= 20
 
     def _actualizar_reloj_peru(self):
         ahora = fecha_hora_peru()
@@ -524,7 +532,6 @@ class AplicacionSistemaRural:
                 urgente=self.var_urgente.get(),
             )
             self.repo.registrar_paciente(p)
-            # Limpiar cajas tras guardar
             self.ent_dni.delete(0, tk.END)
             self.ent_nombre.delete(0, tk.END)
             self.ent_tel.delete(0, tk.END)
