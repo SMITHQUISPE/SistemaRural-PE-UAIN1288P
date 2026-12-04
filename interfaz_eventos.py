@@ -1,6 +1,7 @@
 # ============================================================================
 # MÓDULO: interfaz_eventos.py
 # Descripción: Interfaz Tkinter limpia a PANTALLA COMPLETA con:
+#              - Validación en tiempo real en campos de Admisión
 #              - Las 11 áreas del establecimiento rural en Personal que atiende
 #              - Botón rojo prioritario de EMERGENCIA URGENTE (sin cola)
 #              - Buscador de pacientes y Fecha/Hora oficial del Perú (UTC-5)
@@ -104,11 +105,17 @@ class AplicacionSistemaRural:
         col1.pack(side="left", fill="y", padx=(0, 8))
         col1.pack_propagate(False)
 
-        self.ent_dni = self._campo(col1, "DNI (8 dígitos):")
+        # Registrar funciones de validación en tiempo real
+        vcmd_dni = (self.root.register(self._validar_dni_input), "%P")
+        vcmd_tel = (self.root.register(self._validar_tel_input), "%P")
+        vcmd_edad = (self.root.register(self._validar_edad_input), "%P")
+        vcmd_comunidad = (self.root.register(self._validar_comunidad_input), "%P")
+
+        self.ent_dni = self._campo(col1, "DNI (8 dígitos):", vcmd_dni)
         self.ent_nombre = self._campo(col1, "Nombre Completo:")
-        self.ent_tel = self._campo(col1, "Celular (9 dígitos, inicia con 9):")
-        self.ent_edad = self._campo(col1, "Edad:")
-        self.ent_comunidad = self._campo(col1, "Comunidad / Caserío:")
+        self.ent_tel = self._campo(col1, "Celular (9 dígitos, inicia con 9):", vcmd_tel)
+        self.ent_edad = self._campo(col1, "Edad (máx. 3 dígitos):", vcmd_edad)
+        self.ent_comunidad = self._campo(col1, "Comunidad / Caserío (números, máx. 20):", vcmd_comunidad)
 
         self.var_urgente = tk.BooleanVar()
         tk.Checkbutton(
@@ -396,6 +403,29 @@ class AplicacionSistemaRural:
 
         self.actualizar_vista()
 
+    # ==========================================================================
+    # MÉTODOS DE VALIDACIÓN DE ENTRADA EN TIEMPO REAL
+    # ==========================================================================
+    def _validar_dni_input(self, nuevo_texto: str) -> bool:
+        if nuevo_texto == "":
+            return True
+        return nuevo_texto.isdigit() and len(nuevo_texto) <= 8
+
+    def _validar_tel_input(self, nuevo_texto: str) -> bool:
+        if nuevo_texto == "":
+            return True
+        return nuevo_texto.isdigit() and nuevo_texto.startswith("9") and len(nuevo_texto) <= 9
+
+    def _validar_edad_input(self, nuevo_texto: str) -> bool:
+        if nuevo_texto == "":
+            return True
+        return nuevo_texto.isdigit() and len(nuevo_texto) <= 3
+
+    def _validar_comunidad_input(self, nuevo_texto: str) -> bool:
+        if nuevo_texto == "":
+            return True
+        return nuevo_texto.isdigit() and len(nuevo_texto) <= 20
+
     def _actualizar_reloj_peru(self):
         ahora = fecha_hora_peru()
         dia_nom = DIAS_ES[ahora.weekday()]
@@ -413,9 +443,12 @@ class AplicacionSistemaRural:
         else:
             self.cb_hora.current(2)
 
-    def _campo(self, parent, texto):
+    def _campo(self, parent, texto, vcmd=None):
         tk.Label(parent, text=texto, bg="#F1F5F9", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(3, 1))
-        entry = tk.Entry(parent, font=("Consolas", 9), relief="solid", bd=1)
+        if vcmd:
+            entry = tk.Entry(parent, font=("Consolas", 9), relief="solid", bd=1, validate="key", validatecommand=vcmd)
+        else:
+            entry = tk.Entry(parent, font=("Consolas", 9), relief="solid", bd=1)
         entry.pack(fill="x", ipady=3)
         return entry
 
@@ -491,6 +524,13 @@ class AplicacionSistemaRural:
                 urgente=self.var_urgente.get(),
             )
             self.repo.registrar_paciente(p)
+            # Limpiar cajas tras guardar
+            self.ent_dni.delete(0, tk.END)
+            self.ent_nombre.delete(0, tk.END)
+            self.ent_tel.delete(0, tk.END)
+            self.ent_edad.delete(0, tk.END)
+            self.ent_comunidad.delete(0, tk.END)
+            self.var_urgente.set(False)
             self.var_busqueda.set("")
             self.actualizar_vista()
             self.mensaje(f"Admisión completada: {p.get_nombre()} ({p.get_historia_clinica().get_codigo_hc()}).")
