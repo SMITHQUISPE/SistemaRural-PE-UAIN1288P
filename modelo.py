@@ -103,14 +103,18 @@ class Paciente:
         historia_existente: HistoriaClinica | None = None,
     ):
         self.__dni_hash = dni_hash_existente if dni_hash_existente else cifrar_dni(dni)
-        if len(nombre.strip()) < 3:
-            raise ErrorSistemaSalud("Ingrese un nombre válido (mínimo 3 letras).")
-        self.__nombre = nombre.strip()
+        nombre_limpio = nombre.strip()
+        if len(nombre_limpio) < 3 or not all(c.isalpha() or c.isspace() for c in nombre_limpio):
+            raise ErrorSistemaSalud("Ingrese un nombre válido (solo letras, mínimo 3 caracteres).")
+        self.__nombre = nombre_limpio
         self.__telefono_protegido = tel_protegido_existente if tel_protegido_existente else validar_telefono(telefono)
         if not (0 <= edad <= 120):
             raise ErrorSistemaSalud("La edad debe estar entre 0 y 120 años.")
         self.__edad = edad
-        self.__comunidad = comunidad.strip() or "Chugur Centro"
+        com_limpia = comunidad.strip() or "Chugur Centro"
+        if len(com_limpia) > 20 or not all(c.isalnum() or c.isspace() for c in com_limpia):
+            raise ErrorSistemaSalud("La comunidad/caserío acepta letras y números (máximo 20 caracteres).")
+        self.__comunidad = com_limpia
         self.__urgente = bool(urgente)
 
         if historia_existente is not None:
